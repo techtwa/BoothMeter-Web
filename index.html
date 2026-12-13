@@ -14,7 +14,34 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div id="app" class="app-shell">
+  <!-- TESTER ACCESS CODE GATE -->
+  <div id="access-gate" class="access-gate">
+    <form id="access-gate-form" class="gate-card" autocomplete="off">
+      <div class="gate-brand">
+        <img src="./assets/logo.png" alt="BoothMeter" class="gate-logo" />
+        <div>
+          <div class="about-title">BoothMeter<sup class="tm">™</sup></div>
+          <div class="eyebrow">Private Tester Preview</div>
+        </div>
+      </div>
+      <h2 class="gate-heading">Enter Access Code</h2>
+      <p class="helper-note">Enter the tester code supplied by Tim to unlock BoothMeter™ on this device.</p>
+      <input
+        id="access-code-input"
+        class="text-input mono gate-input"
+        type="text"
+        placeholder="Enter code"
+        autocapitalize="characters"
+        autocomplete="off"
+        spellcheck="false"
+        required
+      />
+      <div id="access-gate-error" class="gate-error" hidden>Invalid access code. Please double-check and try again.</div>
+      <button id="access-unlock-btn" class="btn-cyan full-btn" type="submit">Unlock BoothMeter</button>
+    </form>
+  </div>
+
+  <div id="app" class="app-shell" hidden>
     <header class="top-bar">
       <div class="brand">
         <img src="./assets/logo.png" alt="BoothMeter" class="brand-logo" />
@@ -275,6 +302,7 @@
                 <p class="helper-note cyan-text">
                   License: Creative Commons Attribution 4.0 International (CC BY 4.0). BoothMeter&trade; name and logo are claimed as common-law marks by the author.
                 </p>
+                <button id="lock-app-btn" class="action-btn" type="button" style="margin-top: 10px; width: 100%;">Lock Tester Access on This Device</button>
               </div>
             </div>
           </div>

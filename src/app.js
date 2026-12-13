@@ -15,6 +15,7 @@ import {
 import { DspEngine } from './dsp.js';
 import { CalibrationStore } from './storage.js';
 import { WebAudioCaptureManager } from './audio.js';
+import { clearGateUnlocked, isGateUnlocked, markGateUnlocked, verifyAccessCode } from './gate.js';
 
 const store = new CalibrationStore();
 const prefs = store.loadPrefs();
@@ -976,8 +977,58 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
-// Initial render
-renderStaticControls();
-renderDeviceList();
-renderReferenceChart();
-requestAnimationFrame(renderLiveLoop);
+// Access Gate initialization
+const gateEl = document.getElementById('access-gate');
+const appShellEl = document.getElementById('app');
+const gateForm = document.getElementById('access-gate-form');
+const gateInput = document.getElementById('access-code-input');
+const gateError = document.getElementById('access-gate-error');
+const lockAppBtn = document.getElementById('lock-app-btn');
+
+let loopStarted = false;
+
+function unlockApp() {
+  gateEl.hidden = true;
+  appShellEl.hidden = false;
+  gateError.hidden = true;
+  renderStaticControls();
+  renderDeviceList();
+  renderReferenceChart();
+  if (!loopStarted) {
+    loopStarted = true;
+    requestAnimationFrame(renderLiveLoop);
+  }
+}
+
+function lockApp() {
+  clearGateUnlocked();
+  audioManager.stop().catch(() => {});
+  appShellEl.hidden = true;
+  gateEl.hidden = false;
+  gateInput.value = '';
+  gateError.hidden = true;
+  gateInput.focus();
+}
+
+gateForm.addEventListener('submit', async (evt) => {
+  evt.preventDefault();
+  const ok = await verifyAccessCode(gateInput.value);
+  if (ok) {
+    markGateUnlocked();
+    unlockApp();
+  } else {
+    gateError.hidden = false;
+    gateInput.select();
+  }
+});
+
+if (lockAppBtn) {
+  lockAppBtn.addEventListener('click', lockApp);
+}
+
+if (isGateUnlocked()) {
+  unlockApp();
+} else {
+  gateEl.hidden = false;
+  appShellEl.hidden = true;
+}

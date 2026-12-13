@@ -9,6 +9,7 @@ import {
 } from '../src/models.js';
 import { DspEngine, Fft, WeightingFilter } from '../src/dsp.js';
 import { CalibrationStore } from '../src/storage.js';
+import { clearGateUnlocked, isGateUnlocked, markGateUnlocked, verifyAccessCode } from '../src/gate.js';
 
 function makeSine(freqHz, sampleRateHz, count, amplitude = 0.5) {
   const arr = new Float64Array(count);
@@ -124,4 +125,21 @@ test('CalibrationStore persists per-device offsets and last selected mic cleanly
   assert.equal(loaded.isCalibrated, true);
   assert.equal(loaded.offsetDb, 106.5);
   assert.equal(loaded.referenceDb, 94.0);
+});
+
+test('Access gate validates SHA-256 digest and lock/unlock persistence', async () => {
+  const mem = new Map();
+  const mockStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k)
+  };
+  assert.equal(await verifyAccessCode('BOOTH2026'), true);
+  assert.equal(await verifyAccessCode(' booth2026 '), true);
+  assert.equal(await verifyAccessCode('invalid'), false);
+  assert.equal(isGateUnlocked(mockStorage), false);
+  markGateUnlocked(mockStorage);
+  assert.equal(isGateUnlocked(mockStorage), true);
+  clearGateUnlocked(mockStorage);
+  assert.equal(isGateUnlocked(mockStorage), false);
 });

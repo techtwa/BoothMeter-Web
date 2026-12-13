@@ -21,6 +21,7 @@
     } from '../src/models.js';
     import { DspEngine, Fft, WeightingFilter } from '../src/dsp.js';
     import { CalibrationStore } from '../src/storage.js';
+    import { clearGateUnlocked, isGateUnlocked, markGateUnlocked, verifyAccessCode } from '../src/gate.js';
 
     const logs = [];
     let passed = 0;
@@ -30,9 +31,9 @@
       if (!cond) throw new Error(msg || 'Assertion failed');
     }
 
-    function runTest(name, fn) {
+    async function runTest(name, fn) {
       try {
-        fn();
+        await fn();
         passed += 1;
         logs.push(`PASS: ${name}`);
       } catch (err) {
@@ -47,7 +48,8 @@
       return a;
     }
 
-    runTest('Weighting filters match IEC 61672-1 at 1 kHz and rolloffs', () => {
+    const run = async () => {
+      await runTest('Weighting filters match IEC 61672-1 at 1 kHz and rolloffs', () => {
       const aF = new WeightingFilter('dBA', 48000);
       const bF = new WeightingFilter('dBB', 48000);
       const cF = new WeightingFilter('dBC', 48000);
@@ -138,10 +140,29 @@
       assert(store2.getProfile(mic).offsetDb === 106.5);
     });
 
-    const out = document.getElementById('results');
-    out.textContent = `${logs.join('\n')}\n\nSummary: ${passed} passed, ${failed} failed.`;
-    out.dataset.status = failed === 0 ? 'PASS' : 'FAIL';
-    out.className = failed === 0 ? 'pass' : 'fail';
+      await runTest('Access gate verifies BOOTH2026 via SHA-256 and tracks unlock state', async () => {
+        const mem = new Map();
+        const mock = {
+          getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+          setItem: (k, v) => mem.set(k, String(v)),
+          removeItem: (k) => mem.delete(k)
+        };
+        assert(await verifyAccessCode('BOOTH2026') === true);
+        assert(await verifyAccessCode('  booth2026 ') === true);
+        assert(await verifyAccessCode('wrongcode') === false);
+        assert(isGateUnlocked(mock) === false);
+        markGateUnlocked(mock);
+        assert(isGateUnlocked(mock) === true);
+        clearGateUnlocked(mock);
+        assert(isGateUnlocked(mock) === false);
+      });
+
+      const out = document.getElementById('results');
+      out.textContent = `${logs.join('\n')}\n\nSummary: ${passed} passed, ${failed} failed.`;
+      out.dataset.status = failed === 0 ? 'PASS' : 'FAIL';
+      out.className = failed === 0 ? 'pass' : 'fail';
+    };
+    run();
   </script>
 </body>
 </html>

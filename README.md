@@ -15,8 +15,10 @@ python -m http.server 8421
 ```
 Then open `http://localhost:8421/` (or `http://localhost:8421/tests/test.html` for unit tests).
 
-## Hosting Privately for Friends ($0)
-When you are ready to send a link to friends while keeping this repository **Private**, deploy this folder to any free static host that supports private repos or drag-and-drop (Cloudflare Pages, Netlify Drop, or Firebase Hosting).
+## Tester Access Gate & GitHub Pages
+- Live URL: https://techtwa.github.io/BoothMeter-Web/
+- Requires entering the SHA-256 verified tester invite code (`BOOTH2026`) once per device before unlocking the meter and mic capture.
+- When ready to open publicly, remove `#access-gate` checks or publish without a gate.
 
 ## License & Trademark
 Code and documentation are licensed under **Creative Commons Attribution 4.0 International (`CC BY 4.0`)** — see [LICENSE](./LICENSE). **BoothMeter™** branding and the Iteration B icon belong to the project creator.
