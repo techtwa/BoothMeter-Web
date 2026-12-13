@@ -1,19 +1,20 @@
-const CACHE_NAME = 'boothmeter-web-v6';
+const CACHE_NAME = 'boothmeter-web-v7';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
+  './styles.css?v=7',
   './manifest.webmanifest',
   './assets/logo.png',
   './assets/icon-192.png',
   './assets/icon-512.png',
+  './src/models.js?v=7',
   './src/models.js',
-  './src/dsp.js',
-  './src/storage.js',
-  './src/audio.js',
-  './src/worklet-processor.js',
-  './src/gate.js',
-  './src/app.js'
+  './src/dsp.js?v=7',
+  './src/storage.js?v=7',
+  './src/audio.js?v=7',
+  './src/worklet-processor.js?v=7',
+  './src/gate.js?v=7',
+  './src/app.js?v=7'
 ];
 
 self.addEventListener('install', (event) => {
@@ -33,7 +34,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();

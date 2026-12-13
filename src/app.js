@@ -11,10 +11,10 @@ import {
   digitalZone,
   nearestReferenceLevel,
   zoneColorHex
-} from './models.js';
-import { DspEngine } from './dsp.js';
-import { CalibrationStore } from './storage.js';
-import { WebAudioCaptureManager } from './audio.js';
+} from './models.js?v=7';
+import { DspEngine } from './dsp.js?v=7';
+import { CalibrationStore } from './storage.js?v=7';
+import { WebAudioCaptureManager } from './audio.js?v=7';
 import {
   clearGateUnlocked,
   getUnlockedEmail,
@@ -22,7 +22,7 @@ import {
   isValidEmail,
   markGateUnlocked,
   verifyAccessCode
-} from './gate.js';
+} from './gate.js?v=7';
 
 const store = new CalibrationStore();
 const prefs = store.loadPrefs();

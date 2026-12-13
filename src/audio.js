@@ -136,7 +136,7 @@ export class WebAudioCaptureManager {
     let workletReady = false;
     if (this.audioCtx.audioWorklet) {
       try {
-        await this.audioCtx.audioWorklet.addModule('./src/worklet-processor.js');
+        await this.audioCtx.audioWorklet.addModule('./src/worklet-processor.js?v=7');
         this.workletNode = new AudioWorkletNode(this.audioCtx, 'boothmeter-processor');
         this.workletNode.port.onmessage = (evt) => {
           if (this.isRunning && evt.data && evt.data.length) {
