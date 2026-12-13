@@ -21,7 +21,7 @@
     } from '../src/models.js';
     import { DspEngine, Fft, WeightingFilter } from '../src/dsp.js';
     import { CalibrationStore } from '../src/storage.js';
-    import { clearGateUnlocked, isGateUnlocked, markGateUnlocked, verifyAccessCode } from '../src/gate.js';
+    import { clearGateUnlocked, getUnlockedEmail, isGateUnlocked, isValidEmail, markGateUnlocked, verifyAccessCode } from '../src/gate.js';
 
     const logs = [];
     let passed = 0;
@@ -140,19 +140,22 @@
       assert(store2.getProfile(mic).offsetDb === 106.5);
     });
 
-      await runTest('Access gate verifies BOOTH2026 via SHA-256 and tracks unlock state', async () => {
+      await runTest('Access gate verifies email + BOOTH2026 via SHA-256 and tracks unlock state', async () => {
         const mem = new Map();
         const mock = {
           getItem: (k) => (mem.has(k) ? mem.get(k) : null),
           setItem: (k, v) => mem.set(k, String(v)),
           removeItem: (k) => mem.delete(k)
         };
+        assert(isValidEmail('buddy@example.com') === true);
+        assert(isValidEmail('not-an-email') === false);
         assert(await verifyAccessCode('BOOTH2026') === true);
         assert(await verifyAccessCode('  booth2026 ') === true);
         assert(await verifyAccessCode('wrongcode') === false);
         assert(isGateUnlocked(mock) === false);
-        markGateUnlocked(mock);
+        markGateUnlocked('Buddy@Example.com', mock);
         assert(isGateUnlocked(mock) === true);
+        assert(getUnlockedEmail(mock) === 'buddy@example.com');
         clearGateUnlocked(mock);
         assert(isGateUnlocked(mock) === false);
       });

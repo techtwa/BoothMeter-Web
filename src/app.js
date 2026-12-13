@@ -15,7 +15,14 @@ import {
 import { DspEngine } from './dsp.js';
 import { CalibrationStore } from './storage.js';
 import { WebAudioCaptureManager } from './audio.js';
-import { clearGateUnlocked, isGateUnlocked, markGateUnlocked, verifyAccessCode } from './gate.js';
+import {
+  clearGateUnlocked,
+  getUnlockedEmail,
+  isGateUnlocked,
+  isValidEmail,
+  markGateUnlocked,
+  verifyAccessCode
+} from './gate.js';
 
 const store = new CalibrationStore();
 const prefs = store.loadPrefs();
@@ -981,13 +988,24 @@ if ('serviceWorker' in navigator) {
 const gateEl = document.getElementById('access-gate');
 const appShellEl = document.getElementById('app');
 const gateForm = document.getElementById('access-gate-form');
+const gateEmailInput = document.getElementById('access-email-input');
 const gateInput = document.getElementById('access-code-input');
 const gateError = document.getElementById('access-gate-error');
+const aboutTesterEmailEl = document.getElementById('about-tester-email');
 const lockAppBtn = document.getElementById('lock-app-btn');
 
 let loopStarted = false;
 
-function unlockApp() {
+function unlockApp(email = '') {
+  const activeEmail = email || getUnlockedEmail();
+  if (aboutTesterEmailEl) {
+    if (activeEmail) {
+      aboutTesterEmailEl.hidden = false;
+      aboutTesterEmailEl.textContent = `Unlocked for tester: ${activeEmail}`;
+    } else {
+      aboutTesterEmailEl.hidden = true;
+    }
+  }
   gateEl.hidden = true;
   appShellEl.hidden = false;
   gateError.hidden = true;
@@ -1007,20 +1025,35 @@ function lockApp() {
   gateEl.hidden = false;
   gateInput.value = '';
   gateError.hidden = true;
-  gateInput.focus();
+  if (gateEmailInput) gateEmailInput.focus();
 }
 
-gateForm.addEventListener('submit', async (evt) => {
-  evt.preventDefault();
-  const ok = await verifyAccessCode(gateInput.value);
-  if (ok) {
-    markGateUnlocked();
-    unlockApp();
-  } else {
+async function handleGateSubmit(evt) {
+  if (evt) evt.preventDefault();
+  try {
+    const email = gateEmailInput ? gateEmailInput.value : '';
+    if (!isValidEmail(email)) {
+      gateError.textContent = 'Please enter a valid email address.';
+      gateError.hidden = false;
+      if (gateEmailInput) gateEmailInput.focus();
+      return;
+    }
+    const ok = await verifyAccessCode(gateInput.value);
+    if (ok) {
+      markGateUnlocked(email);
+      unlockApp(email);
+    } else {
+      gateError.textContent = 'Invalid access code. Please double-check and try again.';
+      gateError.hidden = false;
+      gateInput.select();
+    }
+  } catch (err) {
+    gateError.textContent = `Unlock error: ${err?.message || 'Unable to verify code.'}`;
     gateError.hidden = false;
-    gateInput.select();
   }
-});
+}
+
+gateForm.addEventListener('submit', handleGateSubmit);
 
 if (lockAppBtn) {
   lockAppBtn.addEventListener('click', lockApp);

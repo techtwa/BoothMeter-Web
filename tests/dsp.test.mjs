@@ -9,7 +9,7 @@ import {
 } from '../src/models.js';
 import { DspEngine, Fft, WeightingFilter } from '../src/dsp.js';
 import { CalibrationStore } from '../src/storage.js';
-import { clearGateUnlocked, isGateUnlocked, markGateUnlocked, verifyAccessCode } from '../src/gate.js';
+import { clearGateUnlocked, getUnlockedEmail, isGateUnlocked, isValidEmail, markGateUnlocked, verifyAccessCode } from '../src/gate.js';
 
 function makeSine(freqHz, sampleRateHz, count, amplitude = 0.5) {
   const arr = new Float64Array(count);
@@ -134,12 +134,15 @@ test('Access gate validates SHA-256 digest and lock/unlock persistence', async (
     setItem: (k, v) => mem.set(k, String(v)),
     removeItem: (k) => mem.delete(k)
   };
+  assert.equal(isValidEmail('buddy@example.com'), true);
+  assert.equal(isValidEmail('bad-email'), false);
   assert.equal(await verifyAccessCode('BOOTH2026'), true);
   assert.equal(await verifyAccessCode(' booth2026 '), true);
   assert.equal(await verifyAccessCode('invalid'), false);
   assert.equal(isGateUnlocked(mockStorage), false);
-  markGateUnlocked(mockStorage);
+  markGateUnlocked('Buddy@Example.com', mockStorage);
   assert.equal(isGateUnlocked(mockStorage), true);
+  assert.equal(getUnlockedEmail(mockStorage), 'buddy@example.com');
   clearGateUnlocked(mockStorage);
   assert.equal(isGateUnlocked(mockStorage), false);
 });
