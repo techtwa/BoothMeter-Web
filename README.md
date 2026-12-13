@@ -17,7 +17,7 @@ Then open `http://localhost:8421/` (or `http://localhost:8421/tests/test.html` f
 
 ## Tester Access Gate & GitHub Pages
 - Live URL: https://techtwa.github.io/BoothMeter-Web/
-- Requires entering the SHA-256 verified tester invite code (`BOOTH2026`) once per device before unlocking the meter and mic capture.
+- Requires entering the SHA-256 verified tester invite code supplied by the author once per device before unlocking the meter and mic capture.
 - When ready to open publicly, remove `#access-gate` checks or publish without a gate.
 
 ## License & Trademark
