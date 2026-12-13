@@ -15,10 +15,11 @@ python -m http.server 8421
 ```
 Then open `http://localhost:8421/` (or `http://localhost:8421/tests/test.html` for unit tests).
 
-## Tester Access Gate & GitHub Pages
-- Live URL: https://techtwa.github.io/BoothMeter-Web/
-- Requires entering the SHA-256 verified tester invite code supplied by the author once per device before unlocking the meter and mic capture.
-- When ready to open publicly, remove `#access-gate` checks or publish without a gate.
+## Private Hosting on Cloudflare Pages ($0 + Server-Side Protection)
+- **GitHub Repository:** Kept `Private` (`techtwa/BoothMeter-Web`).
+- **Cloudflare Pages Edge Protection (`functions/_middleware.js`):**
+  1. If **Cloudflare Zero Trust Access** is enabled on the Pages app, Cloudflare enforces email one-time codes at the edge (`Cf-Access-Jwt-Assertion`).
+  2. Otherwise, add an encrypted secret named `ACCESS_CODE` in Cloudflare Pages **Settings → Variables and Secrets**—no HTML, CSS, or DSP/app JavaScript is ever returned by Cloudflare's servers until the visitor submits the matching code and receives an `HttpOnly` HMAC cookie.
 
 ## License & Trademark
 Code and documentation are licensed under **Creative Commons Attribution 4.0 International (`CC BY 4.0`)** — see [LICENSE](./LICENSE). **BoothMeter™** branding and the Iteration B icon belong to the project creator.

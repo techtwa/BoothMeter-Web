@@ -1003,6 +1003,10 @@ function unlockApp() {
 function lockApp() {
   clearGateUnlocked();
   audioManager.stop().catch(() => {});
+  if (document.cookie.split(';').some((c) => c.trim().startsWith('bm_edge=1'))) {
+    window.location.href = '/__lock';
+    return;
+  }
   appShellEl.hidden = true;
   gateEl.hidden = false;
   gateInput.value = '';
@@ -1026,7 +1030,8 @@ if (lockAppBtn) {
   lockAppBtn.addEventListener('click', lockApp);
 }
 
-if (isGateUnlocked()) {
+const hasEdgeSession = document.cookie.split(';').some((c) => c.trim().startsWith('bm_edge=1'));
+if (hasEdgeSession || isGateUnlocked()) {
   unlockApp();
 } else {
   gateEl.hidden = false;

@@ -22,6 +22,7 @@
     import { DspEngine, Fft, WeightingFilter } from '../src/dsp.js';
     import { CalibrationStore } from '../src/storage.js';
     import { clearGateUnlocked, isGateUnlocked, markGateUnlocked, verifyAccessCode } from '../src/gate.js';
+    import { onRequest as edgeMiddleware, computeAuthToken } from '../functions/_middleware.js';
 
     const logs = [];
     let passed = 0;
@@ -155,6 +156,87 @@
         assert(isGateUnlocked(mock) === true);
         clearGateUnlocked(mock);
         assert(isGateUnlocked(mock) === false);
+      });
+
+      await runTest('Cloudflare edge middleware fails closed and enforces ACCESS_CODE HMAC cookie', async () => {
+        let nextCalls = 0;
+        const nextFn = async () => {
+          nextCalls += 1;
+          return new Response('APP_OK', { status: 200 });
+        };
+
+        const mockReq = (url, method = 'GET', headersObj = {}, formDataObj = null) => ({
+          url,
+          method,
+          headers: {
+            get: (k) => {
+              const target = k.toLowerCase();
+              for (const [hk, hv] of Object.entries(headersObj)) {
+                if (hk.toLowerCase() === target) return hv;
+              }
+              return null;
+            }
+          },
+          formData: async () => formDataObj
+        });
+
+        const rNoSecret = await edgeMiddleware({
+          request: mockReq('https://boothmeter.pages.dev/'),
+          env: {},
+          next: nextFn
+        });
+        assert(rNoSecret.status === 403 && nextCalls === 0, `Expected 403, got ${rNoSecret.status}`);
+
+        const rUnauth = await edgeMiddleware({
+          request: mockReq('https://boothmeter.pages.dev/'),
+          env: { ACCESS_CODE: 'BOOTH2026' },
+          next: nextFn
+        });
+        assert(rUnauth.status === 401 && nextCalls === 0, `Expected 401 unauth, got ${rUnauth.status}`);
+
+        const badBody = new FormData();
+        badBody.set('code', 'WRONG');
+        const rBad = await edgeMiddleware({
+          request: mockReq('https://boothmeter.pages.dev/__unlock', 'POST', {}, badBody),
+          env: { ACCESS_CODE: 'BOOTH2026' },
+          next: nextFn
+        });
+        assert(rBad.status === 401 && nextCalls === 0, `Expected 401 bad code, got ${rBad.status}`);
+
+        const goodBody = new FormData();
+        goodBody.set('code', ' booth2026 ');
+        const rGood = await edgeMiddleware({
+          request: mockReq('https://boothmeter.pages.dev/__unlock', 'POST', {}, goodBody),
+          env: { ACCESS_CODE: 'BOOTH2026' },
+          next: nextFn
+        });
+        assert(rGood.status === 303 && nextCalls === 0, `Expected 303 redirect, got ${rGood.status}`);
+
+        const expectedToken = await computeAuthToken('BOOTH2026');
+        assert(expectedToken.length === 64, 'Expected 64-hex HMAC token');
+
+        const rForged = await edgeMiddleware({
+          request: mockReq('https://boothmeter.pages.dev/', 'GET', { Cookie: 'bm_auth=forgedtoken' }),
+          env: { ACCESS_CODE: 'BOOTH2026' },
+          next: nextFn
+        });
+        assert(rForged.status === 401 && nextCalls === 0, `Expected 401 forged, got ${rForged.status}`);
+
+        const rAuth = await edgeMiddleware({
+          request: mockReq('https://boothmeter.pages.dev/', 'GET', { Cookie: `bm_auth=${expectedToken}` }),
+          env: { ACCESS_CODE: 'BOOTH2026' },
+          next: nextFn
+        });
+        assert(rAuth.status === 200 && nextCalls === 1, `Expected 200 auth, got ${rAuth.status}`);
+
+        const rAccess = await edgeMiddleware({
+          request: mockReq('https://boothmeter.pages.dev/', 'GET', {
+            'cf-access-authenticated-user-email': 'friend@example.com'
+          }),
+          env: {},
+          next: nextFn
+        });
+        assert(rAccess.status === 200 && nextCalls === 2, `Expected 200 CF Access, got ${rAccess.status}`);
       });
 
       const out = document.getElementById('results');

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'boothmeter-web-v3';
+const CACHE_NAME = 'boothmeter-web-v4';
 const ASSETS = [
   './',
   './index.html',
