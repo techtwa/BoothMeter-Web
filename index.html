@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0E1116" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BoothMeter" />
+  <title>BoothMeter™ — Live Sound SPL &amp; RTA</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <link rel="apple-touch-icon" href="./assets/icon-512.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <img src="./assets/logo.png" alt="BoothMeter" class="brand-logo" />
+        <span class="brand-name">BoothMeter<sup class="tm">™</sup></span>
+      </div>
+      <div class="top-controls">
+        <button id="mic-power-btn" class="mic-power-btn" type="button">Start Mic</button>
+        <nav class="tab-bar" aria-label="Primary Tabs">
+          <button class="tab-btn" data-tab="chart" type="button">REF Chart</button>
+          <button class="tab-btn active" data-tab="meter" type="button">dB Meter</button>
+          <button class="tab-btn" data-tab="spectrum" type="button">RTA</button>
+          <button class="tab-btn" data-tab="calibrate" type="button">Calibrate</button>
+        </nav>
+      </div>
+    </header>
+
+    <div id="mic-banner" class="mic-banner">
+      <div class="mic-banner-text">
+        <strong>Live Microphone Ready:</strong> Tap <em>Start Live Mic</em> to grant browser audio access and enable screen keep-awake.
+      </div>
+      <button id="banner-start-btn" class="btn-cyan" type="button">Start Live Mic</button>
+    </div>
+
+    <main class="main-stage">
+      <!-- TAB 1: REF CHART (left of dB Meter, zero-scroll scaled) -->
+      <section id="view-chart" class="tab-panel" hidden>
+        <div class="chart-layout">
+          <div class="chart-sidebar">
+            <div class="chart-title-row">
+              <h2 class="section-heading">Reference Chart</h2>
+              <span id="chart-live-inline" class="chart-live-inline mono">0.0 dBA</span>
+            </div>
+            <div class="card live-match-card">
+              <div class="eyebrow">LIVE MATCH</div>
+              <div id="chart-live-spl" class="live-match-spl mono">0.0 dBA</div>
+              <div id="chart-live-desc" class="live-match-desc">Threshold of Hearing (~0 dB)</div>
+            </div>
+            <div class="card legend-card">
+              <div class="eyebrow">EXPOSURE &amp; ZONES</div>
+              <div class="legend-item"><span class="swatch extreme"></span><span>165+ dB — Extreme / Pain Threshold</span></div>
+              <div class="legend-item"><span class="swatch danger"></span><span>94–140 dB — Hearing Damage Risk</span></div>
+              <div class="legend-item"><span class="swatch caution"></span><span>70–90 dB — Speech / Moderate Loudness</span></div>
+              <div class="legend-item"><span class="swatch safe"></span><span>0–60 dB — Quiet / Safe Room Floor</span></div>
+            </div>
+          </div>
+          <div id="ref-rows-wrap" class="ref-rows-wrap"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: dB METER (Initial Screen) -->
+      <section id="view-meter" class="tab-panel active">
+        <div class="meter-layout">
+          <div class="meter-primary-col">
+            <button id="meter-mic-btn" class="mic-selector-btn" type="button">
+              <span class="mic-meta">
+                <span id="meter-mic-name" class="mic-name">Default Microphone</span>
+                <span id="meter-mic-status" class="mic-cal-badge amber">Uncalibrated (est.)</span>
+              </span>
+              <span class="mic-action">Switch / Tune ▾</span>
+            </button>
+
+            <div class="meter-hero-card">
+              <div class="readout-row">
+                <div class="stoplight" aria-label="SPL Stoplight">
+                  <span id="lamp-red" class="lamp red"></span>
+                  <span id="lamp-amber" class="lamp amber"></span>
+                  <span id="lamp-blue" class="lamp blue"></span>
+                  <span id="lamp-green" class="lamp green"></span>
+                </div>
+                <div class="digital-wrap">
+                  <div id="meter-db-value" class="digital-db mono">0.0</div>
+                  <div id="meter-db-sub" class="digital-sub">dBA SPL &bull; SLOW</div>
+                </div>
+              </div>
+
+              <div class="bar-section">
+                <div class="bar-tag-row">
+                  <span id="bar-tag-speaking" class="bar-tag sky">Speaking</span>
+                  <span id="bar-tag-target" class="bar-tag gold">Target</span>
+                </div>
+                <canvas id="meter-bar-canvas" class="meter-bar-canvas"></canvas>
+                <div id="meter-scale-ticks" class="scale-ticks mono"></div>
+                <div class="zone-legend-row">
+                  <span class="z-item"><i class="dot green"></i>&lt;65 Safe</span>
+                  <span class="z-item"><i class="dot blue"></i>65–75 Speaking</span>
+                  <span class="z-item"><i class="dot amber"></i>75–<span id="legend-target-amber">85</span></span>
+                  <span class="z-item"><i class="dot red"></i>&ge;<span id="legend-target-red">85</span> Target</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="pill-row meter-pills-row">
+              <button id="meter-btn-weighting" class="option-pill" type="button">
+                <span class="pill-lbl">Weighting</span>
+                <span class="pill-val">dBA</span>
+              </button>
+              <button id="meter-btn-speed" class="option-pill" type="button">
+                <span class="pill-lbl">Speed</span>
+                <span class="pill-val">SLOW</span>
+              </button>
+              <button id="meter-btn-scale" class="option-pill" type="button">
+                <span class="pill-lbl">dB Scale</span>
+                <span class="pill-val">40–120</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="meter-side-col">
+            <div class="stats-row">
+              <div class="stat-box"><span class="stat-lbl">MIN</span><span id="stat-min" class="stat-val mono">0.0</span></div>
+              <div class="stat-box"><span class="stat-lbl">AVG</span><span id="stat-avg" class="stat-val mono">0.0</span></div>
+              <div class="stat-box"><span class="stat-lbl">MAX</span><span id="stat-max" class="stat-val mono">0.0</span></div>
+            </div>
+
+            <div class="card target-card">
+              <div class="target-head">
+                <button id="meter-btn-target" class="target-title-btn" type="button">
+                  <span class="eyebrow">TARGET SPL (TAP FOR PRESETS)</span>
+                  <span id="target-db-display" class="target-val mono">85 dB</span>
+                </button>
+                <span id="target-sub-hint" class="target-hint">Red &ge; 85</span>
+              </div>
+              <div class="step-btn-row">
+                <button class="step-btn" data-target-delta="-5" type="button">-5</button>
+                <button class="step-btn" data-target-delta="-1" type="button">-1</button>
+                <button class="step-btn" data-target-delta="1" type="button">+1</button>
+                <button class="step-btn" data-target-delta="5" type="button">+5</button>
+              </div>
+            </div>
+
+            <div class="action-btn-row">
+              <button id="meter-reset-btn" class="action-btn" type="button">Reset Stats</button>
+              <button id="meter-open-rta-btn" class="action-btn cyan-text" type="button">Bands &rsaquo;</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: RTA SPECTRUM -->
+      <section id="view-spectrum" class="tab-panel" hidden>
+        <div class="spectrum-layout">
+          <div class="spectrum-header-row">
+            <div>
+              <div id="rta-subtitle" class="eyebrow">LIVE SPECTRUM (1/3 &bull; dBA)</div>
+              <div id="rta-peak-readout" class="rta-peak mono">Peak: — Hz @ — dB</div>
+            </div>
+            <div class="rta-right-head">
+              <span id="rta-samplerate-badge" class="sr-badge mono">48 kHz</span>
+              <div class="pill-row compact-pills">
+                <button id="rta-btn-bands" class="option-pill" type="button"><span class="pill-lbl">Bands</span><span class="pill-val">1/3</span></button>
+                <button id="rta-btn-weight" class="option-pill" type="button"><span class="pill-lbl">Weight</span><span class="pill-val">dBA</span></button>
+                <button id="rta-btn-scale" class="option-pill" type="button"><span class="pill-lbl">Scale</span><span class="pill-val">40–120</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="spectrum-body-grid">
+            <div class="spectrum-canvas-col">
+              <div id="rta-cursor-bar" class="rta-cursor-bar mono" hidden></div>
+              <div class="canvas-card">
+                <canvas id="rta-canvas" class="rta-canvas"></canvas>
+              </div>
+              <div class="freq-axis mono">
+                <span>31.5</span><span>63</span><span>125</span><span>250</span><span>500</span>
+                <span>1k</span><span>2k</span><span>4k</span><span>8k</span><span>16k</span>
+              </div>
+            </div>
+
+            <div class="spectrum-side-col">
+              <div class="pill-row two-col-pills">
+                <button id="rta-btn-fft" class="option-pill" type="button"><span class="pill-lbl">FFT Size</span><span class="pill-val">8192</span></button>
+                <button id="rta-btn-window" class="option-pill" type="button"><span class="pill-lbl">Window</span><span class="pill-val">Hann</span></button>
+              </div>
+              <div id="rta-dsp-desc" class="dsp-desc-card"></div>
+              <div class="action-btn-row">
+                <button id="rta-peak-toggle-btn" class="action-btn cyan-active" type="button">Peak Hold: ON</button>
+                <button id="rta-peak-reset-btn" class="action-btn" type="button">Reset Peaks</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: CALIBRATE -->
+      <section id="view-calibrate" class="tab-panel" hidden>
+        <div class="calibrate-scroll">
+          <div class="calibrate-grid">
+            <div class="cal-col">
+              <div class="card">
+                <div class="card-head-between">
+                  <h2 class="section-heading">Input Devices (Manual Selection)</h2>
+                  <button id="cal-refresh-devices-btn" class="mini-btn" type="button">Refresh</button>
+                </div>
+                <div id="cal-device-list" class="device-list"></div>
+                <p class="helper-note">Safari on iPhone/iPad only lists the currently active input route (built-in or plugged USB/Bluetooth). Desktop &amp; Android Chrome allow switching between all detected mics.</p>
+              </div>
+
+              <div class="card">
+                <h2 class="section-heading">Live Calibration Readings</h2>
+                <div class="cal-live-grid">
+                  <div>
+                    <div class="eyebrow">RAW INPUT</div>
+                    <div id="cal-raw-dbfs" class="cal-big-val mono">-120.0 dBFS</div>
+                  </div>
+                  <div class="align-right">
+                    <div class="eyebrow">CALIBRATED SPL</div>
+                    <div id="cal-spl-val" class="cal-big-val cyan mono">0.0 dBA</div>
+                  </div>
+                </div>
+                <button id="cal-btn-weighting" class="option-pill full-pill" type="button">
+                  <span class="pill-lbl">Weighting</span>
+                  <span class="pill-val">A-Weighting (dBA)</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="cal-col">
+              <div class="card">
+                <h2 class="section-heading">Automatic Calibration (Tuning Source)</h2>
+                <p class="helper-note">Play your known-good reference source, enter its dB level below, and tap <strong>Calibrate &amp; Save</strong>.</p>
+                <div class="preset-chip-row">
+                  <button class="chip-btn active" data-cal-preset="94.0" type="button">94.0 dB</button>
+                  <button class="chip-btn" data-cal-preset="114.0" type="button">114.0 dB</button>
+                </div>
+                <input id="cal-target-input" class="text-input mono" type="number" step="0.1" value="94.0" aria-label="Reference dB SPL" />
+                <button id="cal-auto-save-btn" class="btn-cyan full-btn" type="button">Calibrate &amp; Save</button>
+                <div id="cal-feedback-msg" class="helper-note cyan-text" hidden></div>
+              </div>
+
+              <div class="card">
+                <div class="card-head-between">
+                  <h2 class="section-heading">Manual Offset Slider</h2>
+                  <span id="cal-offset-readout" class="cal-offset-val mono">+100.0 dB</span>
+                </div>
+                <input id="cal-offset-slider" class="range-slider" type="range" min="60" max="140" step="0.1" value="100" />
+                <div class="step-btn-row">
+                  <button id="cal-nudge-down" class="action-btn" type="button">-0.1 dB</button>
+                  <button id="cal-nudge-up" class="action-btn" type="button">+0.1 dB</button>
+                </div>
+                <div class="action-btn-row" style="margin-top: 8px;">
+                  <button id="cal-manual-save-btn" class="btn-cyan" type="button">Save Offset</button>
+                  <button id="cal-reset-btn" class="action-btn" type="button">Reset</button>
+                </div>
+              </div>
+
+              <div class="card about-card">
+                <div class="about-head">
+                  <img src="./assets/logo.png" alt="BoothMeter" class="about-logo" />
+                  <div>
+                    <div class="about-title">BoothMeter&trade;</div>
+                    <div class="eyebrow">Version 1.0.0 Web &bull; Live Sound SPL &amp; RTA</div>
+                  </div>
+                </div>
+                <div class="divider"></div>
+                <p class="helper-note">
+                  Real-time dB SPL meter (A/B/C/Z weighting), 1/1–1/6 octave &amp; FFT spectrum analyzer, and persistent browser per-microphone calibration.
+                </p>
+                <p class="helper-note cyan-text">
+                  License: Creative Commons Attribution 4.0 International (CC BY 4.0). BoothMeter&trade; name and logo are claimed as common-law marks by the author.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- CENTERED FLOATING OPTION MODAL -->
+    <div id="option-modal-backdrop" class="modal-backdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-header">
+          <h3 id="modal-title" class="modal-title">Select Option</h3>
+          <button id="modal-close-btn" class="modal-close-btn" type="button" aria-label="Close">&times;</button>
+        </div>
+        <div id="modal-extra" class="modal-extra" hidden></div>
+        <div id="modal-options-list" class="modal-options-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

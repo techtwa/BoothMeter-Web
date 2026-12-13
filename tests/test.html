@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>BoothMeter-Web Browser Unit Tests</title>
+  <style>
+    body { font-family: monospace; background: #0E1116; color: #F1F5F9; padding: 20px; }
+    .pass { color: #00E676; }
+    .fail { color: #FF3D00; }
+  </style>
+</head>
+<body>
+  <h1>BoothMeter-Web DSP &amp; Model Tests</h1>
+  <pre id="results">Running...</pre>
+  <script type="module">
+    import {
+      DEFAULT_UNPROCESSED_OFFSET_DB,
+      REFERENCE_LEVELS,
+      digitalZone,
+      nearestReferenceLevel
+    } from '../src/models.js';
+    import { DspEngine, Fft, WeightingFilter } from '../src/dsp.js';
+    import { CalibrationStore } from '../src/storage.js';
+
+    const logs = [];
+    let passed = 0;
+    let failed = 0;
+
+    function assert(cond, msg) {
+      if (!cond) throw new Error(msg || 'Assertion failed');
+    }
+
+    function runTest(name, fn) {
+      try {
+        fn();
+        passed += 1;
+        logs.push(`PASS: ${name}`);
+      } catch (err) {
+        failed += 1;
+        logs.push(`FAIL: ${name} -> ${err.message}`);
+      }
+    }
+
+    function makeSine(freqHz, fs, count, amp = 0.5) {
+      const a = new Float64Array(count);
+      for (let i = 0; i < count; i++) a[i] = amp * Math.sin((2 * Math.PI * freqHz * i) / fs);
+      return a;
+    }
+
+    runTest('Weighting filters match IEC 61672-1 at 1 kHz and rolloffs', () => {
+      const aF = new WeightingFilter('dBA', 48000);
+      const bF = new WeightingFilter('dBB', 48000);
+      const cF = new WeightingFilter('dBC', 48000);
+      const zF = new WeightingFilter('dBZ', 48000);
+      assert(Math.abs(aF.gainDbAt(1000)) < 0.25);
+      assert(Math.abs(bF.gainDbAt(1000)) < 0.25);
+      assert(Math.abs(cF.gainDbAt(1000)) < 0.25);
+      assert(zF.gainDbAt(63) === 0);
+      assert(Math.abs(aF.gainDbAt(100) - (-19.1)) < 0.5);
+      assert(Math.abs(bF.gainDbAt(100) - (-5.6)) < 0.6);
+      assert(Math.abs(cF.gainDbAt(100) - (-0.3)) < 0.5);
+    });
+
+    runTest('All 5 FFT windows preserve 1 kHz sine energy', () => {
+      const n = 4096;
+      const amp = 0.4;
+      const sine = makeSine(1000, 48000, n, amp);
+      const expected = (amp * amp) / 2;
+      for (const w of ['Hann', 'Hamming', 'Blackman-H', 'Flat-Top', 'Rect']) {
+        const bins = Fft.realMagnitudeSquared(sine, n, w);
+        let sum = 0;
+        for (let i = 1; i < bins.length; i++) sum += bins[i];
+        const errDb = 10 * Math.log10(sum / expected);
+        assert(Math.abs(errDb) < 0.3, `${w} err=${errDb}`);
+      }
+    });
+
+    runTest('DspEngine preserves 20 Hz, settles DC, and masks above-Nyquist bands at 16 kHz', () => {
+      const eng20 = new DspEngine(48000, 8192);
+      const sine20 = makeSine(20, 48000, 48000, 0.5);
+      const snap20 = eng20.processSamples(sine20, {
+        weighting: 'dBZ',
+        tauSeconds: 0.125,
+        octaveMode: '1/3',
+        offsetDb: 0,
+        fftSize: 8192,
+        windowType: 'Hann'
+      });
+      assert(Math.abs(snap20.rawDbfs - (-9.03)) < 0.8, `20Hz rawDbfs=${snap20.rawDbfs}`);
+
+      const engDc = new DspEngine(16000, 4096);
+      const block = new Float64Array(2048).fill(0.5);
+      let snap = null;
+      for (let k = 0; k < 12; k++) {
+        snap = engDc.processSamples(block, {
+          weighting: 'dBZ',
+          tauSeconds: 0.125,
+          octaveMode: '1/3',
+          offsetDb: 100,
+          fftSize: 4096,
+          windowType: 'Hann'
+        });
+      }
+      assert(snap.currentDb < 50, `Steady DC level ${snap.currentDb}`);
+      assert(snap.bands.length === 31);
+      assert(snap.bands.find((b) => b.centerHz === 20000).isActive === false);
+      assert(snap.bands.find((b) => b.centerHz === 4000).isActive === true);
+    });
+
+    runTest('StoplightZone maps thresholds accurately', () => {
+      assert(digitalZone(58, 85) === 'green');
+      assert(digitalZone(65, 85) === 'blue');
+      assert(digitalZone(74.9, 85) === 'blue');
+      assert(digitalZone(75, 85) === 'amber');
+      assert(digitalZone(84.9, 85) === 'amber');
+      assert(digitalZone(85, 85) === 'red');
+    });
+
+    runTest('ReferenceLevels contains 22 rows and matches nearest', () => {
+      assert(REFERENCE_LEVELS.length === 22);
+      assert(nearestReferenceLevel(71).label === 'Conversation');
+      assert(nearestReferenceLevel(129).label === 'Amplified Rock & Roll');
+    });
+
+    runTest('CalibrationStore persists per-device profiles and last mic', () => {
+      const map = new Map();
+      const mock = {
+        getItem: (k) => (map.has(k) ? map.get(k) : null),
+        setItem: (k, v) => map.set(k, String(v))
+      };
+      const store = new CalibrationStore(mock);
+      const mic = { key: 'usb-1', name: 'DJI Mic', type: 'bluetooth' };
+      assert(store.getProfile(mic).offsetDb === DEFAULT_UNPROCESSED_OFFSET_DB);
+      store.saveCalibration({ device: mic, offsetDb: 106.5, referenceDb: 94.0, isCalibrated: true });
+      store.saveLastSelectedDeviceKey('usb-1');
+      const store2 = new CalibrationStore(mock);
+      assert(store2.getLastSelectedDeviceKey() === 'usb-1');
+      assert(store2.getProfile(mic).offsetDb === 106.5);
+    });
+
+    const out = document.getElementById('results');
+    out.textContent = `${logs.join('\n')}\n\nSummary: ${passed} passed, ${failed} failed.`;
+    out.dataset.status = failed === 0 ? 'PASS' : 'FAIL';
+    out.className = failed === 0 ? 'pass' : 'fail';
+  </script>
+</body>
+</html>

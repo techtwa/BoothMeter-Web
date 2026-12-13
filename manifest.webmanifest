@@ -1,0 +1,22 @@
+{
+  "name": "BoothMeter™",
+  "short_name": "BoothMeter",
+  "description": "Live sound dB SPL meter, 4-lamp Stoplight, RTA Spectrum Analyzer, and per-mic calibration.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0E1116",
+  "theme_color": "#0E1116",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
